@@ -1,7 +1,9 @@
 import Fastify from "fastify";
+import { readFileSync } from "node:fs";
 import path from "path";
 import Static from "@fastify/static";
 import { fileURLToPath } from "url";
+import { analyticsMarkup } from "./analytics.js";
 import login from "./login.js";
 
 const fastify = Fastify({ logger: { level: "debug" } });
@@ -9,9 +11,16 @@ const fastify = Fastify({ logger: { level: "debug" } });
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-fastify.register(Static, {
-	root: path.join(__dirname, "public")
-});
+const publicDir = path.join(__dirname, "public");
+fastify.register(Static, { root: publicDir });
+
+const analytics = analyticsMarkup();
+if (analytics) {
+	const html = readFileSync(path.join(publicDir, "index.html"), "utf8").replace("</head>", () => `${analytics}\n</head>`);
+	for (const route of ["/", "/index.html"]) {
+		fastify.get(route, (_request, reply) => reply.type("text/html").send(html));
+	}
+}
 
 let code = {};
 let roomsData = {};
